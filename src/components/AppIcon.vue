@@ -31,6 +31,9 @@
     <template v-else-if="name === 'shuffle'">
       <path d="M16 3h5v5" /><path d="M4 20L21 3" /><path d="M21 16v5h-5" /><path d="M15 15l6 6" /><path d="M4 4l5 5" />
     </template>
+    <template v-else-if="name === 'search'">
+      <circle cx="11" cy="11" r="6" /><path d="M20 20l-4.5-4.5" />
+    </template>
     <path v-else-if="name === 'chevron'" d="M6 9l6 6 6-6" />
   </svg>
 </template>

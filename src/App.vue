@@ -46,6 +46,15 @@
           </div>
 
           <button
+            @click="showSearch = !showSearch"
+            class="w-9 h-9 shrink-0 rounded-full shadow-sm flex items-center justify-center transition"
+            :class="showSearch || searchQuery ? 'bg-indigo-600 text-white' : 'bg-white text-gray-400'"
+            title="Search songs"
+          >
+            <AppIcon name="search" :size="16" />
+          </button>
+
+          <button
             @click="starFilter = !starFilter"
             class="w-9 h-9 shrink-0 rounded-full shadow-sm flex items-center justify-center transition"
             :class="starFilter ? 'bg-amber-400 text-white' : 'bg-white text-gray-400'"
@@ -126,6 +135,23 @@
             title="Add song"
         >
             <AppIcon name="plus" :size="18" />
+        </button>
+      </div>
+
+      <!-- Search: second row, opens from the magnifier button -->
+      <div v-if="showSearch && page === 'songs'" class="flex items-center gap-2 mt-2">
+        <input
+          v-model="searchQuery"
+          type="search"
+          placeholder="Search song or artist"
+          class="flex-1 min-w-0 h-9 px-4 rounded-full bg-white text-sm text-gray-800 shadow-sm outline-none focus:ring-2 focus:ring-indigo-400"
+        />
+        <button
+          @click="showSearch = false; searchQuery = ''"
+          class="w-9 h-9 shrink-0 rounded-full bg-white text-gray-500 shadow-sm flex items-center justify-center"
+          title="Close search"
+        >
+          ✕
         </button>
       </div>
     </div>
@@ -271,6 +297,7 @@
 
                 <input
                     v-model="newSong.url"
+                    @input="guessFromUrl($event.target.value)"
                     placeholder="URL"
                     class="w-full border rounded px-3 py-2"
                 />
@@ -648,6 +675,8 @@ export default {
       sortAsc: false,
       filteredArtist: null,
       starFilter: false,
+      showSearch: false,
+      searchQuery: '',
 
       basePlaylists: ['Becca', 'Cozy', 'Practicing'],
       playlistLabels: {
@@ -750,6 +779,7 @@ export default {
           artistName: "",
           type: "ultimate-guitar"
       },
+      autoGuess: { artistName: "", songName: "" },
       isLoading: true,
 
 
@@ -843,6 +873,30 @@ export default {
       script.onload = () => {
         document.body.removeChild(script);
       };
+    },
+    // Guess artist and song title from an Ultimate Guitar URL, e.g. /tab/jack-johnson/upside-down-chords-327857
+    // Only fills a field that is empty or still holds the previous guess, so manual edits are kept
+    guessFromUrl(url) {
+      const match = String(url).match(/ultimate-guitar\.com\/tab\/([^/]+)\/([^/?#]+)/);
+      if (!match) return;
+
+      const toTitle = slug => slug
+        .replace(/-chords(-\d+)?$/i, '')
+        .split('-')
+        .filter(Boolean)
+        .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+        .join(' ');
+
+      const artist = toTitle(match[1]);
+      const song = toTitle(match[2]);
+
+      if (!this.newSong.artistName || this.newSong.artistName === this.autoGuess.artistName) {
+        this.newSong.artistName = artist;
+      }
+      if (!this.newSong.songName || this.newSong.songName === this.autoGuess.songName) {
+        this.newSong.songName = song;
+      }
+      this.autoGuess = { artistName: artist, songName: song };
     },
     filterArtist(name){
       this.filteredArtist = name
@@ -1461,6 +1515,14 @@ export default {
 
         if (this.filteredArtist) {
             data = data.filter(item => item.artistName === this.filteredArtist);
+        }
+
+        const query = this.searchQuery.trim().toLowerCase();
+        if (query) {
+            data = data.filter(item =>
+                String(item.songName || '').toLowerCase().includes(query) ||
+                String(item.artistName || '').toLowerCase().includes(query)
+            );
         }
 
         if (this.starFilter) {
