@@ -1,277 +1,150 @@
 <template>
-  <div class="px-8 pb-8 bg-gray-200 min-h-screen">
-    <!-- Sticky header: one row -->
+  <div class="px-4 sm:px-8 pb-8 bg-gray-200 min-h-screen">
+    <!-- Sticky header: always one row, controls shrink to icons on phones -->
     <!-- Top padding includes the iPad status bar area (black-translucent status bar draws over the page) -->
     <div
-      class="sticky top-0 z-40 -mx-8 px-8 pb-3 mb-4 bg-gray-200/95 backdrop-blur transition-shadow duration-200"
+      class="sticky top-0 z-40 -mx-4 px-4 sm:-mx-8 sm:px-8 pb-3 mb-4 bg-gray-200/95 backdrop-blur transition-shadow duration-200"
       :style="{
         paddingTop: 'calc(1.5rem + env(safe-area-inset-top))',
         boxShadow: isScrolled ? '0 6px 16px -8px rgba(0, 0, 0, 0.3)' : 'none'
       }"
     >
-      <div class="flex items-center gap-2">
-        <!-- Title doubles as the Songs / Lab switch -->
-        <button @click="page = page === 'songs' ? 'lab' : 'songs'" class="shrink-0 px-1 active:scale-95 transition">
-          <h1 class="text-2xl font-black tracking-tighter text-gray-900 leading-none">
-            {{ page === 'songs' ? 'setlist' : 'lab' }}<span class="text-indigo-600">.</span>
-          </h1>
-        </button>
+      <div class="flex flex-nowrap items-center gap-2 min-w-0">
+        <h1 class="shrink-0 px-1 text-2xl font-black tracking-tighter text-gray-900 leading-none">
+          setlist<span class="text-indigo-600">.</span>
+        </h1>
 
-        <div v-if="page === 'songs'" class="flex-1 min-w-0 flex items-center justify-center gap-2">
-          <!-- Sort: one pill, options open on tap (tap the active one again to flip direction) -->
-          <div class="relative">
+        <div class="flex-1 min-w-0 flex flex-nowrap items-center justify-end gap-1.5 sm:gap-2">
+          <!-- Search takes over the row while open -->
+          <template v-if="showSearch">
+            <input
+              v-model="searchQuery"
+              type="search"
+              placeholder="Search song or artist"
+              class="flex-1 min-w-0 h-9 px-4 rounded-full bg-white text-sm text-gray-800 shadow-sm outline-none focus:ring-2 focus:ring-indigo-400"
+            />
             <button
-              @click="showSortMenu = !showSortMenu"
-              class="h-9 pl-3 pr-2 rounded-full bg-white text-gray-700 text-sm font-medium shadow-sm flex items-center gap-1.5 whitespace-nowrap"
+              @click="showSearch = false; searchQuery = ''"
+              class="w-9 h-9 shrink-0 rounded-full bg-white text-gray-500 shadow-sm flex items-center justify-center"
+              title="Close search"
             >
-              <AppIcon name="sort" :size="15" class="text-gray-400" />
-              {{ currentSortLabel }}
-              <span class="text-xs text-indigo-600">{{ sortAsc ? '↑' : '↓' }}</span>
+              ✕
             </button>
-            <template v-if="showSortMenu">
-              <div class="fixed inset-0 z-40" @click="showSortMenu = false"></div>
-              <div class="absolute left-0 mt-2 w-44 bg-white rounded-xl shadow-xl py-1 z-50">
-                <button
-                  v-for="option in sortOptions"
-                  :key="option.key"
-                  @click="sortBy(option.key); showSortMenu = false"
-                  class="w-full flex justify-between px-4 py-2 text-sm hover:bg-indigo-50"
-                  :class="sortKey === option.key ? 'font-semibold text-indigo-700' : 'text-gray-700'"
-                >
-                  {{ option.label }}
-                  <span v-if="sortKey === option.key">{{ sortAsc ? '↑' : '↓' }}</span>
-                </button>
-              </div>
-            </template>
-          </div>
+          </template>
 
-          <button
-            @click="showSearch = !showSearch"
-            class="w-9 h-9 shrink-0 rounded-full shadow-sm flex items-center justify-center transition"
-            :class="showSearch || searchQuery ? 'bg-indigo-600 text-white' : 'bg-white text-gray-400'"
-            title="Search songs"
-          >
-            <AppIcon name="search" :size="16" />
-          </button>
+          <template v-else>
+            <!-- Sort: one pill, options open on tap (tap the active one again to flip direction) -->
+            <div class="relative shrink-0">
+              <button
+                @click="showSortMenu = !showSortMenu"
+                class="h-9 w-9 sm:w-auto sm:pl-3 sm:pr-2 rounded-full bg-white text-gray-700 text-sm font-medium shadow-sm flex items-center justify-center sm:gap-1.5 whitespace-nowrap"
+                title="Sort"
+              >
+                <AppIcon name="sort" :size="15" class="text-gray-400" />
+                <span class="hidden sm:inline">{{ currentSortLabel }}</span>
+                <span class="hidden sm:inline text-xs text-indigo-600">{{ sortAsc ? '↑' : '↓' }}</span>
+              </button>
+              <template v-if="showSortMenu">
+                <div class="fixed inset-0 z-40" @click="showSortMenu = false"></div>
+                <div class="absolute left-0 mt-2 w-44 bg-white rounded-xl shadow-xl py-1 z-50">
+                  <button
+                    v-for="option in sortOptions"
+                    :key="option.key"
+                    @click="sortBy(option.key); showSortMenu = false"
+                    class="w-full flex justify-between px-4 py-2 text-sm hover:bg-indigo-50"
+                    :class="sortKey === option.key ? 'font-semibold text-indigo-700' : 'text-gray-700'"
+                  >
+                    {{ option.label }}
+                    <span v-if="sortKey === option.key">{{ sortAsc ? '↑' : '↓' }}</span>
+                  </button>
+                </div>
+              </template>
+            </div>
 
-          <button
-            @click="starFilter = !starFilter"
-            class="w-9 h-9 shrink-0 rounded-full shadow-sm flex items-center justify-center transition"
-            :class="starFilter ? 'bg-amber-400 text-white' : 'bg-white text-gray-400'"
-            title="Liked only"
-          >
-            <AppIcon name="star" :filled="starFilter" :size="17" />
-          </button>
-
-          <!-- Playlist: icon button, list opens on tap -->
-          <div class="relative">
             <button
-              @click="showPlaylistMenu = !showPlaylistMenu"
-              class="h-9 shrink-0 rounded-full shadow-sm flex items-center justify-center gap-1.5 transition whitespace-nowrap max-w-[10rem]"
-              :class="playlistFilter ? 'bg-purple-600 text-white px-3' : 'bg-white text-gray-400 w-9'"
-              title="Playlists"
+              @click="showSearch = true"
+              class="w-9 h-9 shrink-0 rounded-full shadow-sm flex items-center justify-center transition bg-white text-gray-400"
+              title="Search songs"
             >
-              <AppIcon name="folder" :filled="!!playlistFilter" :size="16" class="shrink-0" />
-              <span v-if="playlistFilter" class="text-sm font-medium truncate">{{ playlistLabel(playlistFilter) }}</span>
+              <AppIcon name="search" :size="16" />
             </button>
-            <template v-if="showPlaylistMenu">
-              <div class="fixed inset-0 z-40" @click="showPlaylistMenu = false"></div>
-              <div class="absolute left-1/2 -translate-x-1/2 mt-2 w-52 bg-white rounded-xl shadow-xl py-1 z-50">
-                <button
-                  @click="playlistFilter = null; showPlaylistMenu = false"
-                  class="w-full text-left px-4 py-2 text-sm hover:bg-purple-50"
-                  :class="!playlistFilter ? 'font-semibold text-purple-700' : 'text-gray-700'"
-                >
-                  All songs
-                </button>
-                <button
-                  v-for="playlist in playlists"
-                  :key="playlist"
-                  @click="playlistFilter = playlist; showPlaylistMenu = false"
-                  class="w-full text-left px-4 py-2 text-sm hover:bg-purple-50"
-                  :class="playlistFilter === playlist ? 'font-semibold text-purple-700' : 'text-gray-700'"
-                >
-                  {{ playlistLabel(playlist) }}
-                </button>
-              </div>
-            </template>
-          </div>
+
+            <button
+              @click="starFilter = !starFilter"
+              class="w-9 h-9 shrink-0 rounded-full shadow-sm flex items-center justify-center transition"
+              :class="starFilter ? 'bg-amber-400 text-white' : 'bg-white text-gray-400'"
+              title="Liked only"
+            >
+              <AppIcon name="star" :filled="starFilter" :size="17" />
+            </button>
+
+            <!-- Playlist: icon button, list opens on tap -->
+            <div class="relative shrink-0">
+              <button
+                @click="showPlaylistMenu = !showPlaylistMenu"
+                class="h-9 shrink-0 rounded-full shadow-sm flex items-center justify-center gap-1.5 transition whitespace-nowrap max-w-[8rem]"
+                :class="playlistFilter ? 'bg-purple-600 text-white px-3' : 'bg-white text-gray-400 w-9'"
+                title="Playlists"
+              >
+                <AppIcon name="folder" :filled="!!playlistFilter" :size="16" class="shrink-0" />
+                <span v-if="playlistFilter" class="text-sm font-medium truncate">{{ playlistLabel(playlistFilter) }}</span>
+              </button>
+              <template v-if="showPlaylistMenu">
+                <div class="fixed inset-0 z-40" @click="showPlaylistMenu = false"></div>
+                <div class="absolute right-0 mt-2 w-52 bg-white rounded-xl shadow-xl py-1 z-50">
+                  <button
+                    @click="playlistFilter = null; showPlaylistMenu = false"
+                    class="w-full text-left px-4 py-2 text-sm hover:bg-purple-50"
+                    :class="!playlistFilter ? 'font-semibold text-purple-700' : 'text-gray-700'"
+                  >
+                    All songs
+                  </button>
+                  <button
+                    v-for="playlist in playlists"
+                    :key="playlist"
+                    @click="playlistFilter = playlist; showPlaylistMenu = false"
+                    class="w-full text-left px-4 py-2 text-sm hover:bg-purple-50"
+                    :class="playlistFilter === playlist ? 'font-semibold text-purple-700' : 'text-gray-700'"
+                  >
+                    {{ playlistLabel(playlist) }}
+                  </button>
+                </div>
+              </template>
+            </div>
 
             <button
               v-if="filteredArtist"
               @click="filteredArtist = null"
-              class="h-9 px-4 rounded-full bg-rose-100 text-rose-800 text-sm font-medium shadow-sm"
+              class="h-9 min-w-0 max-w-[7rem] px-3 truncate rounded-full bg-rose-100 text-rose-800 text-sm font-medium shadow-sm"
             >
               ✕ {{ filteredArtist }}
             </button>
 
-            <div v-if="luckyPicks" class="inline-flex items-center h-9 rounded-full bg-emerald-100 text-emerald-800 text-sm font-medium shadow-sm overflow-hidden">
-              <span class="pl-3 pr-2 flex items-center gap-1"><AppIcon name="shuffle" :size="14" /> Lucky {{ luckyPicks.length }}</span>
+            <div v-if="luckyPicks" class="shrink-0 inline-flex items-center h-9 rounded-full bg-emerald-100 text-emerald-800 text-sm font-medium shadow-sm overflow-hidden">
+              <span class="pl-3 pr-2 flex items-center gap-1"><AppIcon name="shuffle" :size="14" /> {{ luckyPicks.length }}</span>
               <button @click="pickLucky" class="px-2 h-full hover:bg-emerald-200" title="Shuffle again">↻</button>
-              <button @click="luckyPicks = null" class="pl-2 pr-4 h-full hover:bg-emerald-200" title="Back to all songs">✕</button>
+              <button @click="luckyPicks = null" class="pl-2 pr-3 h-full hover:bg-emerald-200" title="Back to all songs">✕</button>
             </div>
-        </div>
-        <div v-else class="flex-1"></div>
-
-        <button
-            v-if="page === 'songs'"
-            @click="pickLucky"
-            class="h-9 px-3 shrink-0 rounded-full bg-emerald-500 text-white text-sm font-semibold shadow-sm hover:bg-emerald-600 transition flex items-center gap-1.5"
-            title="Feeling lucky: 9 songs you haven't played today"
-        >
-            <AppIcon name="shuffle" :size="15" />
-            Lucky
-        </button>
-        <button
-            @click="openModal"
-            class="w-9 h-9 shrink-0 rounded-full bg-white text-gray-600 shadow-sm hover:text-indigo-600 transition flex items-center justify-center"
-            title="Tuner"
-        >
-            <AppIcon name="tuner" :size="18" />
-        </button>
-        <button
-            @click="showAddModal = true"
-            class="w-9 h-9 shrink-0 rounded-full bg-gray-900 text-white shadow-sm hover:bg-gray-700 transition flex items-center justify-center"
-            title="Add song"
-        >
-            <AppIcon name="plus" :size="18" />
-        </button>
-      </div>
-
-      <!-- Search: second row, opens from the magnifier button -->
-      <div v-if="showSearch && page === 'songs'" class="flex items-center gap-2 mt-2">
-        <input
-          v-model="searchQuery"
-          type="search"
-          placeholder="Search song or artist"
-          class="flex-1 min-w-0 h-9 px-4 rounded-full bg-white text-sm text-gray-800 shadow-sm outline-none focus:ring-2 focus:ring-indigo-400"
-        />
-        <button
-          @click="showSearch = false; searchQuery = ''"
-          class="w-9 h-9 shrink-0 rounded-full bg-white text-gray-500 shadow-sm flex items-center justify-center"
-          title="Close search"
-        >
-          ✕
-        </button>
-      </div>
-    </div>
-
-    <!-- Modal -->
-    <div
-        v-if="showModal"
-        class="fixed inset-0 flex items-center justify-center bg-black/60 z-50"
-      >
-
-        <div class="bg-white rounded-xl shadow-xl w-[420px] p-6">
-
-            <div class="flex justify-between items-center mb-4">
-                <h2 class="text-xl font-bold">Guitar Tuner</h2>
-
-                <button
-                    @click="closeModal"
-                    class="text-gray-500 hover:text-black"
-                >
-                    ✕
-                </button>
-            </div>
-
-            <button
-                @click="toggleTuner"
-                class="w-full py-2 mb-6 rounded text-white"
-                :class="isTuning ? 'bg-red-500 hover:bg-red-600' : 'bg-green-500 hover:bg-green-600'"
-            >
-                {{ isTuning ? 'Stop Tuner' : 'Start Tuner' }}
-            </button>
-            
-            <!-- audio graph -->
-            <div v-if="currentTuningNote" class="text-center mb-4">
-              {{ currentTuningNote.note }} : {{ currentTuningNote.pitch }} Hz
-            </div>
-            <hr>
-            <div class="text-center">
-              <div class="text-lg text-gray-500">
-                  {{ detectedWave?.toFixed(2) }} Hz
-              </div>
-
-              <!-- tuning meter -->
-              <div v-if="cents !== null" class="relative w-64 h-3 mx-auto mt-4 bg-gray-200 rounded-full overflow-hidden">
-                  <div class="absolute top-0 bottom-0 bg-green-200" :style="tunedZoneStyle"></div>
-                  <div class="absolute top-0 bottom-0 left-1/2 w-px bg-gray-400"></div>
-                  <div
-                      class="absolute top-1/2 w-4 h-4 rounded-full -mt-2 -ml-2 transition-all duration-100"
-                      :class="Math.abs(cents) < tunedThresholdCents ? 'bg-green-500' : 'bg-red-500'"
-                      :style="{ left: needlePositionPercent + '%' }"
-                  ></div>
-              </div>
-
-              <div v-if="cents !== null && Math.abs(cents) < tunedThresholdCents" class="text-sm text-green-600 mt-2">
-                  Perfect!
-              </div>
-            </div>
-
-
-            <!-- <div class="grid grid-cols-2 gap-6 text-center">
-
-                <div>
-                    <h3 class="text-gray-500 text-sm">Target</h3>
-                    <div class="text-center space-y-2">
-
-                      <div class="text-5xl font-bold">
-                          {{ currentNote || '-' }}
-                      </div>
-
-                      <div class="text-lg text-gray-500">
-                          {{ detectedWave?.toFixed(2) }} Hz
-                      </div>
-
-                      <div class="text-lg">
-                          Diff: {{ diff?.toFixed(2) }} Hz
-                      </div>
-
-                      <div
-                          class="text-xl font-bold"
-                          :class="{
-                              'text-green-500': Math.abs(diff) < 0.5,
-                              'text-red-500': diff > 0.5,
-                              'text-blue-500': diff < -0.5
-                          }"
-                      >
-                          {{ getTuningStatus(diff) }}
-                      </div>
-
-                  </div>
-
-                </div>
-
-                <div>
-                    <h3 class="text-gray-500 text-sm">Detected</h3>
-                    <div class="text-3xl font-bold text-blue-600">
-                        {{ detectedNote || '-' }}
-                    </div>
-                </div>
-
-            </div> -->
-
-            <!-- show the visual -->
-            <div class="mt-6 mx-auto grid grid-cols-2 gap-4 text-center w-[50%] justify-items-center">
-              <template v-for="(note,index) in tempStatus" :key="index" >
-                <div class="flex items-center gap-2">
-                    <div
-                      class='w-6 aspect-square rounded-full'
-                      :class="{
-                          'bg-gray-300': note.status === 'not tuned',
-                          'bg-yellow-400': note.status === 'tuning',
-                          'bg-green-500': note.status === 'tuned'
-                      }"
-                      @click="selectNote(index)"
-                    ></div>
-                    <span class="text-gray-700 font-medium">{{ note.note }}</span>
-                </div>  
-              </template>
-            </div>
-
+          </template>
         </div>
 
+        <button
+          v-if="!luckyPicks && !showSearch"
+          @click="pickLucky"
+          class="h-9 w-9 sm:w-auto sm:px-3 shrink-0 rounded-full bg-emerald-500 text-white text-sm font-semibold shadow-sm hover:bg-emerald-600 transition flex items-center justify-center gap-1.5"
+          title="Feeling lucky: 9 songs you haven't played today"
+        >
+          <AppIcon name="shuffle" :size="15" />
+          <span class="hidden sm:inline">Lucky</span>
+        </button>
+        <button
+          @click="showAddModal = true"
+          class="w-9 h-9 shrink-0 rounded-full bg-gray-900 text-white shadow-sm hover:bg-gray-700 transition flex items-center justify-center"
+          title="Add song"
+        >
+          <AppIcon name="plus" :size="18" />
+        </button>
+      </div>
     </div>
 
     <!-- Add Song Modal -->
@@ -414,7 +287,7 @@
     </div>
 
 
-    <div v-if="page === 'songs' && !isLoading" class="grid grid-cols-3 gap-2">
+    <div v-if="!isLoading" class="grid grid-cols-2 sm:grid-cols-3 gap-2">
         <div
           v-for="(item, index) in filteredData"
           :key="index"
@@ -454,210 +327,8 @@
         </div>
     </div>
 
-    <div v-if="page === 'songs' && !isLoading && !filteredData.length" class="text-center text-gray-500 mt-12">No songs here.</div>
-    <div v-if="page === 'songs' && isLoading" class="text-center text-gray-500 mt-12">Loading songs...</div>
-
-    <!-- Lab page: song card style experiments (preview only, clicks don't count plays) -->
-    <div v-if="page === 'lab'">
-      <div class="flex flex-wrap gap-2 justify-center mb-4">
-        <button
-          v-for="style in labStyles"
-          :key="style.key"
-          @click="labStyle = style.key"
-          class="px-3 py-1 rounded border text-sm font-medium transition"
-          :class="labStyle === style.key
-            ? 'bg-purple-600 text-white border-purple-600'
-            : 'bg-white text-gray-700 border-gray-300 hover:bg-purple-50'"
-        >
-          {{ style.label }}
-        </button>
-      </div>
-
-      <div v-if="isLoading" class="text-center text-gray-500 mt-12">Loading songs...</div>
-
-      <!-- A: compact list -->
-      <div v-else-if="labStyle === 'list'" class="max-w-3xl mx-auto bg-white rounded-lg shadow-md divide-y">
-        <div
-          v-for="(item, index) in filteredData"
-          :key="index"
-          class="flex items-center gap-3 px-4 py-2 hover:bg-gray-50"
-        >
-          <span class="w-5 text-center" :class="item.star == 1 ? 'text-yellow-500' : 'text-gray-300'">
-            {{ item.star == 2 ? '❤️' : item.star == 1 ? '★' : '☆' }}
-          </span>
-          <div class="flex-1 min-w-0">
-            <div class="font-semibold text-gray-800 truncate">{{ item.songName }}</div>
-            <div class="text-xs text-gray-500 truncate">{{ item.artistName }}</div>
-          </div>
-          <span class="text-sm text-gray-500 w-12 text-right">{{ item.plays || 0 }}回</span>
-          <span class="text-xs text-gray-400 w-14 text-right">{{ playedAgo(item.lastPlayedAt, '日前') }}</span>
-        </div>
-      </div>
-
-      <!-- B: album tiles -->
-      <div v-else-if="labStyle === 'tiles'" class="grid grid-cols-4 gap-4">
-        <div v-for="(item, index) in filteredData" :key="index" class="bg-white rounded-lg shadow-md overflow-hidden">
-          <div
-            class="aspect-square flex items-center justify-center text-5xl font-bold text-white relative"
-            :class="artistColor(item.artistName)"
-          >
-            {{ (item.songName || '?').toString().charAt(0).toUpperCase() }}
-            <span v-if="item.star" class="absolute top-2 right-2 text-xl">{{ item.star == 2 ? '❤️' : '★' }}</span>
-            <span class="absolute bottom-2 left-2 text-xs bg-black/30 rounded px-2 py-0.5">{{ item.plays || 0 }}回</span>
-          </div>
-          <div class="p-2">
-            <div class="font-semibold text-gray-800 truncate">{{ item.songName }}</div>
-            <div class="text-xs text-gray-500 truncate">{{ item.artistName }}</div>
-          </div>
-        </div>
-      </div>
-
-      <!-- C: minimal with freshness bar -->
-      <div v-else-if="labStyle === 'minimal'" class="grid grid-cols-3 gap-4">
-        <div v-for="(item, index) in filteredData" :key="index" class="bg-white rounded-xl p-4 border border-gray-200">
-          <div class="flex justify-between items-start gap-2">
-            <h2 class="text-lg font-semibold text-gray-800 leading-tight">{{ item.songName }}</h2>
-            <span v-if="item.star" class="shrink-0">{{ item.star == 2 ? '❤️' : '⭐' }}</span>
-          </div>
-          <p class="text-sm text-gray-500 mb-3">{{ item.artistName }}</p>
-          <div class="flex items-center gap-2 text-xs text-gray-500">
-            <span class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-medium">{{ item.plays || 0 }} plays</span>
-            <div class="flex-1 h-1.5 bg-gray-100 rounded-full overflow-hidden">
-              <div class="h-full bg-indigo-400 rounded-full" :style="{ width: freshness(item) + '%' }"></div>
-            </div>
-            <span>{{ playedAgo(item.lastPlayedAt, 'd') }}</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- D: recency accent -->
-      <div v-else-if="labStyle === 'accent'" class="grid grid-cols-3 gap-4">
-        <div
-          v-for="(item, index) in filteredData"
-          :key="index"
-          class="bg-white shadow-md p-3 border-l-4"
-          :class="recencyBorder(item)"
-        >
-          <div class="flex justify-between items-center">
-            <h2 class="text-lg font-semibold text-gray-800 truncate">{{ item.songName }}</h2>
-            <span class="text-2xl font-bold text-gray-300">{{ item.plays || 0 }}</span>
-          </div>
-          <div class="flex justify-between text-sm text-gray-600">
-            <span class="truncate">{{ item.star == 2 ? '❤️ ' : item.star == 1 ? '★ ' : '' }}{{ item.artistName }}</span>
-            <span class="text-xs shrink-0">{{ playedAgo(item.lastPlayedAt, '日前') }}</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- D2: recency border + star tint, rounded -->
-      <div v-else-if="labStyle === 'accent2'" class="grid grid-cols-3 gap-3">
-        <div
-          v-for="(item, index) in filteredData"
-          :key="index"
-          class="rounded-r-lg shadow-sm hover:shadow-md transition p-3 border-l-4"
-          :class="[recencyBorder(item), getBgColor(item) || 'bg-white']"
-        >
-          <div class="flex justify-between items-center gap-2">
-            <h2 class="font-semibold text-gray-800 truncate">
-              <span v-if="item.star" class="mr-1">{{ item.star == 2 ? '❤️' : '★' }}</span>{{ item.songName }}
-            </h2>
-            <span class="text-xs font-semibold text-gray-500 shrink-0">{{ item.plays || 0 }}回</span>
-          </div>
-          <div class="flex justify-between text-xs text-gray-500 mt-0.5">
-            <span class="truncate">{{ item.artistName }}</span>
-            <span class="shrink-0">{{ playedAgo(item.lastPlayedAt, '日前') }}</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- D3: dense 3 columns (no hover, iPad friendly). Click card = open link, star = like/love, 📁 = playlists -->
-      <div v-else-if="labStyle === 'accent3'">
-      <div class="flex flex-wrap gap-2 justify-center mb-4">
-        <button
-          v-for="theme in d3Themes"
-          :key="theme.key"
-          @click="d3Theme = theme.key"
-          class="px-3 py-1 rounded-full border text-xs font-medium transition"
-          :class="d3Theme === theme.key
-            ? 'bg-gray-800 text-white border-gray-800'
-            : 'bg-white text-gray-700 border-gray-300'"
-        >
-          {{ theme.label }}
-        </button>
-      </div>
-      <div class="grid grid-cols-3 gap-2 rounded-xl" :class="d3ThemeStyle.wrap" :style="d3ThemeStyle.wrapStyle">
-        <div
-          v-for="(item, index) in filteredData"
-          :key="index"
-          class="group transition px-2 py-1.5 border-l-4 flex items-center gap-2 cursor-pointer"
-          :class="d3CardClass(item)"
-          :style="d3CardStyle(item, index)"
-          @click="handleCardClick(item)"
-        >
-          <div class="shrink-0 flex flex-col items-center -ml-1">
-            <button
-              @click.stop="toggleStar(item)"
-              class="w-7 h-6 flex items-center justify-center transition active:scale-125"
-              :class="item.star == 1 ? 'text-amber-500' : item.star == 2 ? 'text-rose-500' : d3ThemeStyle.emptyStar"
-              :title="item.star == 2 ? 'Loved' : item.star == 1 ? 'Liked' : 'Like'"
-            >
-              <AppIcon :name="item.star == 2 ? 'heart' : 'star'" :filled="item.star == 1 || item.star == 2" :size="16" />
-            </button>
-            <button
-              @click.stop="openPlaylistModal(item)"
-              class="w-7 h-6 flex items-center justify-center transition"
-              :class="(item.playlists || []).length ? 'text-purple-500' : d3ThemeStyle.emptyStar"
-              title="Add to playlist"
-            >
-              <AppIcon name="folder" :filled="(item.playlists || []).length > 0" :size="14" />
-            </button>
-          </div>
-          <div class="flex-1 min-w-0">
-            <div class="truncate" :class="d3ThemeStyle.title">{{ item.songName }}</div>
-            <div class="flex items-center gap-2 text-[11px]" :class="d3ThemeStyle.sub">
-              <span class="flex-1 min-w-0 truncate" @click.stop="filterArtist(item.artistName)">{{ item.artistName }}</span>
-              <span class="shrink-0 flex gap-1" :class="d3ThemeStyle.meta">
-                <span class="w-7 text-right font-semibold whitespace-nowrap">{{ item.plays || 0 }}回</span>
-                <span class="w-12 text-right whitespace-nowrap">{{ playedAgo(item.lastPlayedAt, '日前') }}</span>
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
-      </div>
-
-      <!-- D4: big play count block on the left, colored by recency -->
-      <div v-else-if="labStyle === 'accent4'" class="grid grid-cols-3 gap-3">
-        <div v-for="(item, index) in filteredData" :key="index" class="bg-white shadow-sm rounded-lg flex overflow-hidden">
-          <div class="w-14 shrink-0 flex flex-col items-center justify-center" :class="recencyBlock(item)">
-            <span class="text-xl font-bold leading-none">{{ item.plays || 0 }}</span>
-            <span class="text-[10px]">回</span>
-          </div>
-          <div class="p-2 min-w-0 flex-1">
-            <h2 class="font-semibold text-gray-800 truncate">{{ item.songName }}</h2>
-            <div class="flex justify-between text-xs text-gray-500">
-              <span class="truncate">{{ item.star == 2 ? '❤️ ' : item.star == 1 ? '★ ' : '' }}{{ item.artistName }}</span>
-              <span class="shrink-0">{{ playedAgo(item.lastPlayedAt, '日前') }}</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- D5: no border, small recency dot next to the title -->
-      <div v-else-if="labStyle === 'accent5'" class="grid grid-cols-3 gap-3">
-        <div v-for="(item, index) in filteredData" :key="index" class="bg-white shadow-sm rounded-lg p-3">
-          <div class="flex items-center gap-2">
-            <span class="w-2 h-2 rounded-full shrink-0" :class="recencyBlock(item)"></span>
-            <h2 class="font-semibold text-gray-800 truncate flex-1">{{ item.songName }}</h2>
-            <span class="text-lg font-bold text-gray-300 shrink-0">{{ item.plays || 0 }}</span>
-          </div>
-          <div class="flex justify-between text-xs text-gray-500 pl-4">
-            <span class="truncate">{{ item.star == 2 ? '❤️ ' : item.star == 1 ? '★ ' : '' }}{{ item.artistName }}</span>
-            <span class="shrink-0">{{ playedAgo(item.lastPlayedAt, '日前') }}</span>
-          </div>
-        </div>
-      </div>
-    </div>
+    <div v-if="!isLoading && !filteredData.length" class="text-center text-gray-500 mt-12">No songs here.</div>
+    <div v-if="isLoading" class="text-center text-gray-500 mt-12">Loading songs...</div>
 
   </div>
 </template>
@@ -699,79 +370,7 @@ export default {
       showPlaylistModal: false,
       playlistModalSong: null,
 
-      page: 'songs',
-      labStyle: 'accent3',
       d3Theme: 'wood',
-      d3Themes: [
-        { key: 'plain', label: 'Plain' },
-        { key: 'wood', label: '🪵 Wood' },
-        { key: 'fretboard', label: '🎸 Fretboard' },
-        { key: 'setlist', label: '📝 Setlist' },
-        { key: 'stage', label: '🌙 Stage' },
-        { key: 'cassette', label: '📼 Cassette' },
-        { key: 'vinyl', label: '💿 Vinyl' },
-        { key: 'ticket', label: '🎟️ Ticket-1' },
-        { key: 'ticket2', label: '🎫 Ticket-2' },
-        { key: 'ticket3', label: '🎫 Ticket-3' },
-        { key: 'ticket4', label: '🎫 Ticket-4' },
-        { key: 'ticket5', label: '🎫 Ticket-5' },
-        { key: 'ticket6', label: '🎫 Ticket-6' },
-        { key: 'neon', label: '💡 Neon' },
-        { key: 'chalk', label: '🖍️ Chalkboard' },
-        { key: 'sunset', label: '🌅 Sunset glass' }
-      ],
-      labStyles: [
-        { key: 'list', label: 'A · List' },
-        { key: 'tiles', label: 'B · Tiles' },
-        { key: 'minimal', label: 'C · Minimal' },
-        { key: 'accent', label: 'D1 · Recency' },
-        { key: 'accent2', label: 'D2 · Tinted' },
-        { key: 'accent3', label: 'D3 · Dense' },
-        { key: 'accent4', label: 'D4 · Big count' },
-        { key: 'accent5', label: 'D5 · Dot' }
-      ],
-      showModal: false,
-
-      audioContext: null,
-      mediaStream: null,
-      analyser: null,
-
-      isTuning: false,
-
-      currentNote: '',
-      detectedNote: '',
-
-      targetWave: '',
-      detectedWave: null,
-
-      tolerance: 5,
-      tunedThresholdCents: 5,
-
-      targetFrequencies: {
-          E2: 82.41,
-          A2: 110.00,
-          D3: 146.83,
-          G3: 196.00,
-          B3: 246.94,
-          E4: 329.63
-      },
-
-      tempStatus: [
-        {note: 'D', status: "not tuned", pitch: 146.83},
-        {note: 'G', status: "not tuned", pitch: 196.00},
-
-        {note: 'A', status: "not tuned", pitch: 110.00},
-        {note: 'B', status: "not tuned", pitch: 246.94},
-
-        {note: 'E', status: "not tuned", pitch: 82.41},
-        {note: 'E', status: "not tuned", pitch: 329.63},
-      ],
-      selectedNoteIndex: 4,
-      // tempStatus indices ordered from lowest to highest string (E2, A2, D3, G3, B3, E4)
-      tuningOrder: [4, 2, 0, 1, 3, 5],
-      tunedSinceTimestamp: null,
-      holdToAdvanceMs: 1500,
-
       showAddModal: false,
       newSong: {
           url: "",
@@ -965,301 +564,6 @@ export default {
         script.onload = () => {
             document.body.removeChild(script);
         };
-    },
-
-    // ------------------- Tuner Methods -------------------
-
-    openModal() {
-      this.tempStatus.forEach(item => item.status = "not tuned")
-
-      this.selectedNoteIndex = 4
-      this.tempStatus[4].status = "tuning"
-      this.tunedSinceTimestamp = null
-      // this.tempStatus[0].status = true
-      this.showModal = true
-      this.startTuner()
-    },
-
-    closeModal() {
-        this.stopTuner()
-        this.showModal = false
-    },
-
-    toggleTuner() {
-
-        if (this.isTuning) {
-            this.stopTuner()
-        } else {
-            this.startTuner()
-        }
-
-    },
-
-    async startTuner() {
-
-        this.isTuning = true
-
-        this.audioContext = new (window.AudioContext || window.webkitAudioContext)()
-
-        try {
-            this.mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true })
-        } catch (err) {
-            alert("Couldn't access the microphone. Please allow mic access and try again.")
-            this.stopTuner()
-            return
-        }
-
-        const source = this.audioContext.createMediaStreamSource(this.mediaStream)
-
-        this.analyser = this.audioContext.createAnalyser()
-        source.connect(this.analyser)
-
-        this.analyser.fftSize = 4096
-
-        const bufferLength = this.analyser.frequencyBinCount
-        const dataArray = new Uint8Array(bufferLength)
-
-        
-
-        const detect = () => {
-
-            this.analyser.getByteTimeDomainData(dataArray)
-
-            const volumeThreshold = 0.02
-            const volume = this.getVolume(dataArray)
-            if(volume > volumeThreshold){
-              // console.log(dataArray)
-              // console.log('Volume:', volume)
-              // this.detectedWave = this.getPitch(dataArray, this.audioContext.sampleRate)
-              // this.detectedWave = this.detectedWave * 0.8 + newFreq * 0.2
-              const newFreq = this.getPitch(dataArray, this.audioContext.sampleRate)
-
-              if (newFreq && isFinite(newFreq)) {
-                  if (!this.detectedWave) {
-                      this.detectedWave = newFreq
-                  } else {
-                      // smoothing
-                      this.detectedWave = this.detectedWave * 0.8 + newFreq * 0.2
-                  }
-              }
-
-
-
-              const note = this.getClosestNote(this.detectedWave)
-
-              this.detectedNote = note
-
-              if (this.currentTuningNote && this.detectedWave) {
-                  const isTuned = Math.abs(this.cents) < this.tunedThresholdCents
-
-                  if (isTuned) {
-                      this.currentTuningNote.status = "tuned"
-                      if (!this.tunedSinceTimestamp) {
-                          this.tunedSinceTimestamp = Date.now()
-                      }
-                  } else {
-                      this.tunedSinceTimestamp = null
-                      this.currentTuningNote.status = "tuning"
-                  }
-              }
-
-              }
-
-              // Checked every frame regardless of current volume, so a note that
-              // rings out (drops below volumeThreshold) doesn't stall the countdown
-              // before it reaches holdToAdvanceMs.
-              if (this.tunedSinceTimestamp && Date.now() - this.tunedSinceTimestamp >= this.holdToAdvanceMs) {
-                  this.playSuccessSound()
-                  this.advanceToNextNote()
-              }
-
-                if (this.isTuning) {
-                    requestAnimationFrame(detect)
-                }
-
-        }
-
-        detect()
-    },
-
-    stopTuner() {
-
-        this.isTuning = false
-
-        if (this.mediaStream) {
-            this.mediaStream.getTracks().forEach(track => track.stop())
-            this.mediaStream = null
-        }
-
-        if (this.audioContext && this.audioContext.state !== 'closed') {
-            this.audioContext.close()
-        }
-        this.audioContext = null
-
-        this.currentNote = ''
-        this.detectedNote = ''
-    },
-
-    getPitch(dataArray, sampleRate) {
-
-        let SIZE = dataArray.length
-        let rms = 0
-
-        for (let i = 0; i < SIZE; i++) {
-            let val = (dataArray[i] - 128) / 128
-            rms += val * val
-        }
-
-        rms = Math.sqrt(rms / SIZE)
-        if (rms < 0.01) return null
-
-        let r1 = 0, r2 = SIZE - 1
-        for (let i = 0; i < SIZE / 2; i++) {
-            if (Math.abs(dataArray[i] - 128) > 10) { r1 = i; break }
-        }
-        for (let i = 1; i < SIZE / 2; i++) {
-            if (Math.abs(dataArray[SIZE - i] - 128) > 10) { r2 = SIZE - i; break }
-        }
-
-        dataArray = dataArray.slice(r1, r2)
-        SIZE = dataArray.length
-
-        let c = new Array(SIZE).fill(0)
-
-        for (let i = 0; i < SIZE; i++) {
-            for (let j = 0; j < SIZE - i; j++) {
-                c[i] = c[i] + (dataArray[j] - 128) * (dataArray[j + i] - 128)
-            }
-        }
-
-        let d = 0
-        while (c[d] > c[d + 1]) d++
-
-        let maxval = -1
-        let maxpos = -1
-        for (let i = d; i < SIZE; i++) {
-            if (c[i] > maxval) {
-                maxval = c[i]
-                maxpos = i
-            }
-        }
-
-        let T0 = maxpos
-        if (!T0 || T0 <= 0) return null
-
-        let frequency = sampleRate / T0
-
-        return frequency
-    },
-
-    getVolume(dataArray) {
-
-        let sum = 0
-
-        for (let i = 0; i < dataArray.length; i++) {
-
-            const value = (dataArray[i] - 128) / 128
-            sum += value * value
-
-        }
-
-        const rms = Math.sqrt(sum / dataArray.length)
-
-        return rms
-    },
-
-    playSuccessSound() {
-        if (!this.audioContext) return
-
-        const ctx = this.audioContext
-        const now = ctx.currentTime
-
-        const playTone = (freq, startTime, duration) => {
-            const osc = ctx.createOscillator()
-            const gain = ctx.createGain()
-
-            osc.type = 'sine'
-            osc.frequency.value = freq
-
-            gain.gain.setValueAtTime(0, startTime)
-            gain.gain.linearRampToValueAtTime(0.3, startTime + 0.02)
-            gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration)
-
-            osc.connect(gain)
-            gain.connect(ctx.destination)
-
-            osc.start(startTime)
-            osc.stop(startTime + duration)
-        }
-
-        // pleasant two-note chime (A5 -> C#6)
-        playTone(880.00, now, 0.25)
-        playTone(1108.73, now + 0.08, 0.3)
-    },
-
-    findPeak(dataArray) {
-
-        let peakIndex = 0
-        let peakValue = 0
-
-        for (let i = 0; i < dataArray.length; i++) {
-
-            if (dataArray[i] > peakValue) {
-
-                peakIndex = i
-                peakValue = dataArray[i]
-            }
-        }
-
-        return peakIndex
-    },
-
-    getClosestNote(frequency) {
-
-        let closestNote = ''
-        let minDiff = Infinity
-
-        for (const note in this.targetFrequencies) {
-
-            const target = this.targetFrequencies[note]
-
-            const diff = Math.abs(frequency - target)
-
-            if (diff < minDiff && diff <= this.tolerance) {
-
-                closestNote = note
-                minDiff = diff
-            }
-        }
-
-        this.currentNote = closestNote
-
-        return closestNote
-    },
-    selectNote(index){
-      this.tempStatus.forEach(item => {
-        if(item.status === "tuning"){
-          item.status = "not tuned"
-        }
-      })
-      this.selectedNoteIndex = index
-      this.tunedSinceTimestamp = null
-      if (this.tempStatus[index].status !== "tuned") {
-        this.tempStatus[index].status = "tuning"
-      }
-    },
-
-    advanceToNextNote(){
-      const currentPos = this.tuningOrder.indexOf(this.selectedNoteIndex)
-      if (currentPos === -1 || currentPos === this.tuningOrder.length - 1) return
-
-      const nextIndex = this.tuningOrder[currentPos + 1]
-      this.selectedNoteIndex = nextIndex
-      this.detectedWave = null
-      this.tunedSinceTimestamp = null
-      if (this.tempStatus[nextIndex].status !== "tuned") {
-        this.tempStatus[nextIndex].status = "tuning"
-      }
     },
 
     artistColor(name) {
@@ -1503,7 +807,7 @@ export default {
     d3ThemeStyle() {
       return this.themeStyle(this.d3Theme);
     },
-    // Songs page uses the Ticket-3 look picked in the Lab
+    // Songs page card look
     songCardStyle() {
       return this.themeStyle('ticket3');
     },
@@ -1535,9 +839,6 @@ export default {
 
         return data;
     },
-    currentTuningNote() {
-      return this.tempStatus[this.selectedNoteIndex];
-    },
     playlists() {
       const fromSongs = (this.fetchedData || []).flatMap(s => s.playlists || []);
       return [...new Set([...this.basePlaylists, ...fromSongs])];
@@ -1547,34 +848,14 @@ export default {
       const checked = this.playlistModalSong.playlists || [];
       return [...this.playlists].sort((a, b) => checked.includes(b) - checked.includes(a));
     },
-    cents() {
-      if (!this.detectedWave || !this.currentTuningNote) return null
-      return 1200 * Math.log2(this.detectedWave / this.currentTuningNote.pitch)
-    },
-    clampedCents() {
-      if (this.cents === null) return 0
-      return Math.max(-50, Math.min(50, this.cents))
-    },
-    needlePositionPercent() {
-      return this.clampedCents + 50
-    },
-    tunedZoneStyle() {
-      const widthPercent = this.tunedThresholdCents * 2
-      return {
-        left: (50 - this.tunedThresholdCents) + '%',
-        width: widthPercent + '%'
-      }
-    }
   },
   mounted() {
     console.clear();
 
-    // this.openModal()
     this.fetchData();
     window.addEventListener('scroll', this.onScroll, { passive: true });
   },
   beforeUnmount() {
-    this.stopTuner()
     window.removeEventListener('scroll', this.onScroll);
   }
 };
