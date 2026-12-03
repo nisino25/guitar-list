@@ -363,6 +363,7 @@ export default {
       luckyPicks: null,
       sortOptions: [
         { key: 'lastPlayedAt', label: 'Recent' },
+        { key: 'createdAt', label: 'Added' },
         { key: 'artistName', label: 'Artist' },
         { key: 'plays', label: 'Plays' },
         { key: 'songName', label: 'Song' }
@@ -427,9 +428,11 @@ export default {
       }
 
       if (!this.fetchedData) return;
+      // createdAt is sometimes an empty string, so read it as a number (missing counts as 0)
+      const valueOf = song => key === 'createdAt' ? Number(song.createdAt) || 0 : song[key] ?? '';
       this.fetchedData.sort((a, b) => {
-        const aVal = a[key] ?? '';
-        const bVal = b[key] ?? '';
+        const aVal = valueOf(a);
+        const bVal = valueOf(b);
         if (typeof aVal === 'number' && typeof bVal === 'number') {
           return this.sortAsc ? aVal - bVal : bVal - aVal;
         } else {
